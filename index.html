@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07111b">
+<meta name="description" content="Light Wars AR — prototipo de juego móvil de realidad aumentada.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<title>Light Wars AR</title>
+<style>
+:root{--cyan:#53edff;--lime:#c5ff63;--red:#ff496b}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06111b;color:#eaffff;font-family:system-ui,Arial;touch-action:none}
+#view{position:fixed;inset:0;background:#071522}#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#three{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#shade{position:absolute;inset:0;background:linear-gradient(#020a1866,transparent 25%,transparent 70%,#020a1877);pointer-events:none}
+header{position:absolute;top:env(safe-area-inset-top,8px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;z-index:4}
+.logo{font-weight:950;letter-spacing:2px;text-shadow:0 0 12px var(--cyan)}.logo small{display:block;font-size:9px;color:var(--cyan);letter-spacing:3px}
+.stat{background:#061522c9;border:1px solid #53edff77;border-radius:30px;padding:8px 12px;font-size:12px}
+#reticle{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:70px;height:70px;z-index:3;filter:drop-shadow(0 0 7px var(--cyan));pointer-events:none}
+#reticle:before,#reticle:after{content:"";position:absolute;background:var(--cyan)}#reticle:before{width:2px;height:70px;left:34px}#reticle:after{height:2px;width:70px;top:34px}
+#reticle i{position:absolute;width:13px;height:13px;border:2px solid var(--lime)}#reticle i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}#reticle i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}#reticle i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}#reticle i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
+#hud{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:4;background:#061522c9;border:1px solid #53edff55;border-radius:30px;padding:7px 12px;font-size:10px;white-space:nowrap}
+#bottom{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:14px;right:14px;display:flex;justify-content:space-between;align-items:end;z-index:5;gap:10px}
+#tip{font-size:10px;line-height:1.4;max-width:58%;padding:9px 11px;border-radius:12px;background:#061522d9;border:1px solid #53edff55}
+#fire{width:82px;height:82px;border-radius:50%;border:2px solid #ff8b9d;background:radial-gradient(circle at 35% 30%,#ff9aa9,#d21d48 65%,#6d0924);color:white;font-weight:950;box-shadow:0 0 25px #ff315c88}
+#fire:active{transform:scale(.93)}
+#panel{position:absolute;inset:0;z-index:10;background:#020a18dd;backdrop-filter:blur(9px);display:flex;align-items:center;justify-content:center;padding:20px}
+.card{width:min(440px,100%);background:#0b2030;border:1px solid #53edff77;border-radius:20px;padding:22px;box-shadow:0 0 40px #00cce533}
+h1{font-size:24px;margin:0 0 4px;letter-spacing:1px}.kicker{font-size:10px;letter-spacing:3px;color:var(--cyan);font-weight:900}
+p{font-size:13px;line-height:1.5;color:#c5dbe3}.buttons{display:grid;gap:9px;margin-top:16px}
+button{font:inherit}.action{border:1px solid #53edff88;background:#102f40;color:#eaffff;border-radius:12px;padding:13px;font-weight:800}.primary{background:var(--cyan);color:#03131d;border:0}
+#toast{position:absolute;z-index:8;left:50%;top:42%;transform:translate(-50%,-50%);font-size:14px;font-weight:950;color:var(--lime);text-shadow:0 0 12px #aaff44;opacity:0;pointer-events:none}
+#toast.on{opacity:1}
+#installHint{font-size:10px;color:#91b4c2;margin-top:12px}
+</style>
+</head>
+<body>
+<div id="view">
+ <video id="cam" autoplay playsinline muted></video>
+ <canvas id="three"></canvas><div id="shade"></div>
+ <header><div class="logo">LIGHT WARS <small>AR COMBAT SIMULATOR</small></div><div class="stat">PUNTOS <b id="score">0000</b></div></header>
+ <div id="hud">MODO ENTRENAMIENTO · SIMULACIÓN</div>
+ <div id="reticle"><i></i><i></i><i></i><i></i></div>
+ <div id="toast">IMPACTO CONFIRMADO +100</div>
+ <div id="bottom"><div id="tip">Mueve el teléfono para apuntar. Pulsa DISPARAR para lanzar un pulso de energía.</div><button id="fire">DISPARAR</button></div>
+ <div id="panel"><div class="card">
+  <div class="kicker">PROTOTIPO INSTALABLE · V0.2</div><h1>LIGHT WARS AR</h1>
+  <p>Un campo de pruebas móvil con cámara, mira, pistola futurista 3D, destello de disparo, cartucho de energía expulsado y efectos de impacto. Los objetivos son hologramas gráficos; aún no están anclados al espacio físico.</p>
+  <div class="buttons">
+   <button class="action primary" id="playCam">JUGAR CON CÁMARA</button>
+   <button class="action" id="playSim">JUGAR EN SIMULACIÓN</button>
+   <button class="action" id="sensor">ACTIVAR SENSOR DE MOVIMIENTO</button>
+  </div>
+  <div id="installHint">Para instalar: abre desde Chrome en HTTPS y usa ⋮ → Instalar aplicación o Añadir a pantalla principal.</div>
+ </div></div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const canvas=document.querySelector('#three'), video=document.querySelector('#cam'), panel=document.querySelector('#panel');
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);
+camera.position.set(0,0,7);
+const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+scene.add(new THREE.HemisphereLight(0x9deeff,0x182033,2));
+const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(2,4,5);scene.add(key);
+const cyanMat=new THREE.MeshStandardMaterial({color:0x29dff5,metalness:.72,roughness:.25,emissive:0x064c5a});
+const darkMat=new THREE.MeshStandardMaterial({color:0x172b3d,metalness:.8,roughness:.32});
+const gripMat=new THREE.MeshStandardMaterial({color:0x090f19,metalness:.25,roughness:.8});
+const glowMat=new THREE.MeshBasicMaterial({color:0x59efff});
+const gun=new THREE.Group();scene.add(gun);gun.position.set(1.45,-1.25,1.1);gun.rotation.set(-.12,-.12,-.04);
+// Stylized sci-fi toy blaster, intentionally fictional.
+function box(parent,mat,pos,scale,rot=[0,0,0]){const m=new THREE.Mesh(new THREE.BoxGeometry(...scale),mat);m.position.set(...pos);m.rotation.set(...rot);parent.add(m);return m}
+box(gun,darkMat,[0,0,0],[1.45,.48,.58]);
+box(gun,cyanMat,[0,.27,-.02],[.95,.12,.42]);
+box(gun,darkMat,[.12,-.48,.04],[.42,.95,.42],[0,0,-.22]);
+box(gun,gripMat,[.12,-.55,.28],[.32,.75,.18],[0,0,-.22]);
+box(gun,cyanMat,[.83,.02,0],[.45,.22,.38]);
+box(gun,glowMat,[1.08,.02,0],[.08,.17,.2]);
+box(gun,gripMat,[-.2,-.29,.0],[.38,.09,.38]);
+box(gun,cyanMat,[-.35,.29,0],[.3,.07,.32]);
+const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.12,.15,.62,12),darkMat);barrel.rotation.z=Math.PI/2;barrel.position.set(.83,.02,0);gun.add(barrel);
+const muzzle=new THREE.Mesh(new THREE.TorusGeometry(.14,.035,8,16),glowMat);muzzle.position.set(1.15,.02,0);muzzle.rotation.y=Math.PI/2;gun.add(muzzle);
+// 3D hologram targets
+const targets=[];
+function makeTarget(x,y,z){
+ const g=new THREE.Group();g.position.set(x,y,z);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.34,.045,8,28),new THREE.MeshBasicMaterial({color:0xff4b70}));g.add(ring);
+ const core=new THREE.Mesh(new THREE.IcosahedronGeometry(.19,1),new THREE.MeshStandardMaterial({color:0xff496b,emissive:0x781126,metalness:.4,roughness:.2}));g.add(core);
+ const cross=new THREE.Mesh(new THREE.TorusGeometry(.48,.012,4,32),new THREE.MeshBasicMaterial({color:0x65edff}));g.add(cross);
+ scene.add(g);targets.push({g,ring,core,alive:true,phase:Math.random()*6});
+}
+function resetTargets(){for(const t of targets)scene.remove(t.g);targets.length=0;[[-2,1,-3],[0,1.3,-3.5],[2,.7,-4],[-1,-.6,-3.2],[1.5,-.5,-3.8]].forEach(p=>makeTarget(...p))}
+resetTargets();
+let score=0,shooting=false,sensorOn=false,gyroX=0,gyroY=0,flash=0,casings=[],particles=[];
+const scoreEl=document.querySelector('#score'),hud=document.querySelector('#hud'),toast=document.querySelector('#toast');
+function pop(text){toast.textContent=text;toast.classList.add('on');setTimeout(()=>toast.classList.remove('on'),650)}
+function muzzleFlash(){
+ const f=new THREE.Mesh(new THREE.IcosahedronGeometry(.25,1),new THREE.MeshBasicMaterial({color:0x9effff}));
+ f.position.set(1.45,-1.22,0.1);scene.add(f);particles.push({mesh:f,life:.16,kind:'flash'});
+ const light=new THREE.PointLight(0x61efff,8,4);light.position.copy(f.position);scene.add(light);particles.push({mesh:light,life:.1,kind:'light'});
+ // Ejected glowing energy cartridge
+ const c=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.28,8),new THREE.MeshStandardMaterial({color:0xffc85b,emissive:0x754000,metalness:.7}));
+ c.position.set(1.05,-1.45,.15);scene.add(c);casings.push({mesh:c,vel:new THREE.Vector3(.09,.14,.08),spin:.18,life:1.1});
+}
+function impact(t){
+ t.alive=false;
+ const p=t.g.position.clone();
+ for(let i=0;i<18;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.045,6,6),new THREE.MeshBasicMaterial({color:i%2?0x55edff:0xffd66b}));m.position.copy(p);scene.add(m);particles.push({mesh:m,life:.55,kind:'spark',vel:new THREE.Vector3((Math.random()-.5)*.16,(Math.random()-.5)*.16,(Math.random()-.5)*.12)});}
+ scene.remove(t.g);score+=100;scoreEl.textContent=String(score).padStart(4,'0');pop('IMPACTO CONFIRMADO +100');
+ if(targets.every(x=>!x.alive))resetTargets();
+}
+function fire(){
+ if(shooting)return;shooting=true;setTimeout(()=>shooting=false,230);muzzleFlash();
+ const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);
+ const objs=targets.filter(t=>t.alive).flatMap(t=>[t.ring,t.core]);
+ const hits=ray.intersectObjects(objs,false);
+ if(hits.length){const target=targets.find(t=>t.alive&&(t.ring===hits[0].object||t.core===hits[0].object));if(target)impact(target)}
+ else pop('DISPARO');
+}
+document.querySelector('#fire').addEventListener('pointerdown',fire);
+async function cameraStart(){
+ try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});video.srcObject=s;video.style.display='block';panel.style.display='none';hud.textContent='CÁMARA ACTIVA · HOLOGRAMAS 3D';}
+ catch(e){alert('No se pudo activar la cámara. Abre desde Chrome en HTTPS y permite el acceso. '+e.message)}
+}
+document.querySelector('#playCam').onclick=cameraStart;
+document.querySelector('#playSim').onclick=()=>{panel.style.display='none';hud.textContent='SIMULACIÓN 3D ACTIVA';};
+async function motion(){
+ try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('Permiso denegado')}
+ window.addEventListener('deviceorientation',e=>{if(e.gamma!=null){gyroX=THREE.MathUtils.clamp(e.gamma/35,-.45,.45);gyroY=THREE.MathUtils.clamp((e.beta-45)/50,-.35,.35);sensorOn=true;}});hud.textContent='SENSOR ACTIVO · APUNTA MOVIENDO EL TELÉFONO';
+ }catch(e){alert('No se pudo activar el sensor: '+e.message)}
+}
+document.querySelector('#sensor').onclick=motion;
+function animate(){
+ requestAnimationFrame(animate);const t=performance.now()*.001;
+ if(sensorOn){camera.rotation.y=gyroX*.28;camera.rotation.x=gyroY*.2;}
+ gun.rotation.y=-.12+gyroX*.12;gun.rotation.x=-.12+gyroY*.08;
+ targets.forEach(o=>{if(o.alive){o.g.rotation.z=t*.7+o.phase;o.core.rotation.y=t*1.2;o.g.position.y+=Math.sin(t*1.7+o.phase)*.0009;}});
+ casings=casings.filter(c=>{c.life-=.016;c.mesh.position.add(c.vel);c.vel.y-=.009;c.mesh.rotation.x+=c.spin;c.mesh.rotation.z+=c.spin;if(c.life<=0){scene.remove(c.mesh);return false}return true});
+ particles=particles.filter(p=>{p.life-=.016;if(p.kind==='spark'){p.mesh.position.add(p.vel);p.mesh.scale.multiplyScalar(.96)}if(p.life<=0){scene.remove(p.mesh);return false}return true});
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;});
+</script>
+</body></html>
