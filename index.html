@@ -134,8 +134,8 @@ async function motion(){
    if(e.gamma==null||e.beta==null)return;
    if(gyroBaseGamma===null){gyroBaseGamma=e.gamma;gyroBaseBeta=e.beta;sensorOn=true;hud.textContent='SENSOR CALIBRADO · MUEVE EL TELÉFONO PARA APUNTAR';return}
    const dx=e.gamma-gyroBaseGamma,dy=e.beta-gyroBaseBeta;
-   const targetX=THREE.MathUtils.clamp(dx/30,-1,1);
-   const targetY=THREE.MathUtils.clamp(dy/35,-1,1);
+   const targetX=THREE.MathUtils.clamp(dx/14,-1,1);
+   const targetY=THREE.MathUtils.clamp(dy/18,-1,1);
    gyroX+=(targetX-gyroX)*.22;gyroY+=(targetY-gyroY)*.22;
    sensorOn=true;
   };
@@ -146,8 +146,8 @@ async function motion(){
 document.querySelector('#sensor').onclick=motion;
 function animate(){
  requestAnimationFrame(animate);const t=performance.now()*.001;
- if(sensorOn){camera.rotation.y=-gyroX*.75;camera.rotation.x=-gyroY*.55;}
- gun.rotation.y=-.12+gyroX*.3;gun.rotation.x=-.12+gyroY*.2;
+ if(sensorOn){camera.rotation.y=-gyroX*1.25;camera.rotation.x=-gyroY*.95;}
+ gun.rotation.y=-.12+gyroX*.42;gun.rotation.x=-.12+gyroY*.3;
  targets.forEach(o=>{if(o.alive){o.g.rotation.z=t*.7+o.phase;o.core.rotation.y=t*1.2;o.g.position.y+=Math.sin(t*1.7+o.phase)*.0009;}});
  casings=casings.filter(c=>{c.life-=.016;c.mesh.position.add(c.vel);c.vel.y-=.009;c.mesh.rotation.x+=c.spin;c.mesh.rotation.z+=c.spin;if(c.life<=0){scene.remove(c.mesh);return false}return true});
  particles=particles.filter(p=>{p.life-=.016;if(p.kind==='spark'){p.mesh.position.add(p.vel);p.mesh.scale.multiplyScalar(.96)}if(p.life<=0){scene.remove(p.mesh);return false}return true});
