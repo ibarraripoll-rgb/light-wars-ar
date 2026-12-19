@@ -80,18 +80,55 @@ const darkMat=new THREE.MeshStandardMaterial({color:0x172b3d,metalness:.8,roughn
 const gripMat=new THREE.MeshStandardMaterial({color:0x090f19,metalness:.25,roughness:.8});
 const glowMat=new THREE.MeshBasicMaterial({color:0x59efff});
 const gun=new THREE.Group();scene.add(gun);gun.position.set(1.45,-1.25,1.1);gun.rotation.set(-.12,-.12,-.04);
-// Stylized sci-fi toy blaster, intentionally fictional.
-function box(parent,mat,pos,scale,rot=[0,0,0]){const m=new THREE.Mesh(new THREE.BoxGeometry(...scale),mat);m.position.set(...pos);m.rotation.set(...rot);parent.add(m);return m}
-box(gun,darkMat,[0,0,0],[1.45,.48,.58]);
-box(gun,cyanMat,[0,.27,-.02],[.95,.12,.42]);
-box(gun,darkMat,[.12,-.48,.04],[.42,.95,.42],[0,0,-.22]);
-box(gun,gripMat,[.12,-.55,.28],[.32,.75,.18],[0,0,-.22]);
-box(gun,cyanMat,[.83,.02,0],[.45,.22,.38]);
-box(gun,glowMat,[1.08,.02,0],[.08,.17,.2]);
-box(gun,gripMat,[-.2,-.29,.0],[.38,.09,.38]);
-box(gun,cyanMat,[-.35,.29,0],[.3,.07,.32]);
-const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.12,.15,.62,12),darkMat);barrel.rotation.z=Math.PI/2;barrel.position.set(.83,.02,0);gun.add(barrel);
-const muzzle=new THREE.Mesh(new THREE.TorusGeometry(.14,.035,8,16),glowMat);muzzle.position.set(1.15,.02,0);muzzle.rotation.y=Math.PI/2;gun.add(muzzle);
+// Detailed fictional sci-fi energy blaster: layered geometry, bevelled shell and luminous parts.
+const gunModel=new THREE.Group();gun.add(gunModel);
+const gunBody=new THREE.MeshStandardMaterial({color:0x172b3d,metalness:.82,roughness:.27});
+const gunEdge=new THREE.MeshStandardMaterial({color:0x426176,metalness:.9,roughness:.22});
+const gunBlack=new THREE.MeshStandardMaterial({color:0x080f19,metalness:.48,roughness:.48});
+const gunBlue=new THREE.MeshStandardMaterial({color:0x087f9b,metalness:.7,roughness:.2,emissive:0x063b50});
+const gunGlow=new THREE.MeshStandardMaterial({color:0x6df6ff,metalness:.25,roughness:.18,emissive:0x16cce8,emissiveIntensity:1.8});
+const gunAmber=new THREE.MeshStandardMaterial({color:0xffbd58,metalness:.6,roughness:.25,emissive:0x8a3d08});
+function gunBox(mat,pos,size,rot=[0,0,0],parent=gunModel){const m=new THREE.Mesh(new THREE.BoxGeometry(...size),mat);m.position.set(...pos);m.rotation.set(...rot);parent.add(m);return m}
+function gunCylinderX(mat,x,y,z,length,r1,r2,segments=16,parent=gunModel){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,length,segments),mat);m.rotation.z=Math.PI/2;m.position.set(x,y,z);parent.add(m);return m}
+function gunPlate(points,z,depth,mat){const s=new THREE.Shape();s.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)s.lineTo(points[i][0],points[i][1]);s.closePath();const g=new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.035,bevelThickness:.025});const m=new THREE.Mesh(g,mat);m.position.z=z;gunModel.add(m);return m}
+// Main sculpted housing with visible thickness and bevelled edges.
+gunPlate([[-.72,-.12],[-.58,.24],[-.25,.34],[.42,.31],[.72,.17],[.8,-.12],[.5,-.28],[-.42,-.27]],-.25,.5,gunBody);
+gunBox(gunBlack,[-.02,-.39,.02],[.46,.12,.48]);
+gunBox(gunBlue,[-.12,.29,0],[.68,.075,.38]);
+gunBox(gunEdge,[-.05,.365,0],[.48,.035,.28]);
+// Layered side armour, mirrored on both sides.
+gunPlate([[-.48,-.03],[-.35,.18],[.25,.2],[.55,.08],[.46,-.13],[-.34,-.17]],.285,.055,gunEdge);
+gunPlate([[-.48,-.03],[-.35,.18],[.25,.2],[.55,.08],[.46,-.13],[-.34,-.17]],-.34,.055,gunEdge);
+gunPlate([[-.28,-.015],[-.16,.12],[.18,.12],[.3,-.02],[.18,-.14],[-.2,-.13]],.345,.018,gunBlue);
+gunPlate([[-.28,-.015],[-.16,.12],[.18,.12],[.3,-.02],[.18,-.14],[-.2,-.13]],-.365,.018,gunBlue);
+// Barrel assembly: stepped metal sleeves, energy chamber and concentric muzzle rings.
+gunCylinderX(gunBlack,.72,.045,0,.62,.145,.19,20);
+gunCylinderX(gunEdge,.88,.045,0,.18,.19,.19,20);
+gunCylinderX(gunBlue,1.08,.045,0,.24,.145,.16,20);
+gunCylinderX(gunBlack,1.22,.045,0,.16,.17,.17,20);
+const muzzle=new THREE.Mesh(new THREE.TorusGeometry(.17,.035,10,24),gunGlow);muzzle.position.set(1.31,.045,0);muzzle.rotation.y=Math.PI/2;gunModel.add(muzzle);
+const innerMuzzle=new THREE.Mesh(new THREE.TorusGeometry(.105,.018,8,20),glowMat);innerMuzzle.position.set(1.315,.045,0);innerMuzzle.rotation.y=Math.PI/2;gunModel.add(innerMuzzle);
+// Raised top rail, sight and rear power cell.
+gunBox(gunBlack,[.12,.43,0],[.72,.09,.19]);
+gunBox(gunEdge,[.16,.5,0],[.34,.055,.14]);
+gunBox(gunGlow,[.16,.54,0],[.18,.025,.08]);
+gunBox(gunBlack,[-.58,.29,0],[.22,.24,.34]);
+const powerCore=new THREE.Mesh(new THREE.SphereGeometry(.145,16,12),gunGlow);powerCore.position.set(-.48,.18,.365);gunModel.add(powerCore);
+const powerCoreBack=powerCore.clone();powerCoreBack.position.z=-.365;gunModel.add(powerCoreBack);
+// Angled ergonomic grip with grooves and a guard.
+gunPlate([[-.42,-.2],[-.03,-.22],[.12,-.72],[-.04,-.86],[-.38,-.78],[-.53,-.34]],-.16,.32,gunBlack);
+gunPlate([[-.42,-.2],[-.03,-.22],[.12,-.72],[-.04,-.86],[-.38,-.78],[-.53,-.34]],.16,.025,gunEdge);
+for(let i=0;i<4;i++)gunBox(gunEdge,[-.27,-.42-i*.085,.19],[.22,.025,.025],[0,0,-.18]);
+const guard=new THREE.Mesh(new THREE.TorusGeometry(.19,.025,8,24,Math.PI),gunEdge);guard.position.set(.12,-.29,.08);guard.rotation.z=Math.PI;gunModel.add(guard);
+gunBox(gunAmber,[.1,-.12,.34],[.11,.16,.035]);
+// Side cooling vents and small illuminated status bars.
+const ventBars=[];
+for(let i=0;i<3;i++){const v=gunBox(gunGlow,[.27-i*.12,.015,.38],[.045,.13,.025]);ventBars.push(v);const vb=v.clone();vb.position.z=-.38;gunModel.add(vb);ventBars.push(vb)}
+gunBox(gunBlack,[-.58,-.02,.365],[.22,.13,.035]);
+gunBox(gunBlack,[-.58,-.02,-.365],[.22,.13,.035]);
+const energyCoil=new THREE.Mesh(new THREE.TorusGeometry(.115,.025,8,20),gunGlow);energyCoil.position.set(.63,.045,.205);energyCoil.rotation.y=Math.PI/2;gunModel.add(energyCoil);
+const energyCoil2=energyCoil.clone();energyCoil2.position.z=-.205;gunModel.add(energyCoil2);
+let gunKick=0;
 // 3D hologram targets
 const targets=[];
 function makeTarget(x,y,z){
@@ -125,7 +162,7 @@ function impact(t){
  if(targets.every(x=>!x.alive))resetTargets();
 }
 function fire(){
- if(shooting)return;shooting=true;setTimeout(()=>shooting=false,230);muzzleFlash();
+ if(shooting)return;shooting=true;gunKick=.22;setTimeout(()=>shooting=false,230);muzzleFlash();
  const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);
  const objs=targets.filter(t=>t.alive).flatMap(t=>[t.ring,t.core]);
  const hits=ray.intersectObjects(objs,false);
@@ -165,7 +202,10 @@ document.querySelector('#sensor').onclick=motion;
 function animate(){
  requestAnimationFrame(animate);const t=performance.now()*.001;
  if(sensorOn){camera.rotation.y=-gyroX*1.75;camera.rotation.x=-gyroY*1.55;}
- gun.rotation.y=-.12+gyroX*.58;gun.rotation.x=-.12+gyroY*.46;
+ gun.rotation.y=-.12+gyroX*.58+Math.sin(t*1.35)*.012;gun.rotation.x=-.12+gyroY*.46+Math.sin(t*1.8)*.009;gun.rotation.z=-.04+Math.sin(t*1.6)*.012;
+ gun.position.y=-1.25+Math.sin(t*2.1)*.025;gun.position.x=1.45+Math.sin(t*1.4)*.018;
+ gunKick*=.72;gunModel.position.x=-gunKick;gunModel.position.y=gunKick*.22;gunModel.rotation.z=gunKick*.16;
+ const glowPulse=1.35+Math.sin(t*4.2)*.55;gunGlow.emissiveIntensity=glowPulse;powerCore.scale.setScalar(1+Math.sin(t*4.2)*.08);powerCoreBack.scale.copy(powerCore.scale);ventBars.forEach((v,i)=>v.material=gunGlow);
  targets.forEach(o=>{if(o.alive){o.g.rotation.z=t*.7+o.phase;o.core.rotation.y=t*1.2;o.g.position.y+=Math.sin(t*1.7+o.phase)*.0009;}});
  casings=casings.filter(c=>{c.life-=.016;c.mesh.position.add(c.vel);c.vel.y-=.009;c.mesh.rotation.x+=c.spin;c.mesh.rotation.z+=c.spin;if(c.life<=0){scene.remove(c.mesh);return false}return true});
  particles=particles.filter(p=>{p.life-=.016;if(p.kind==='spark'){p.mesh.position.add(p.vel);p.mesh.scale.multiplyScalar(.96)}if(p.life<=0){scene.remove(p.mesh);return false}return true});
