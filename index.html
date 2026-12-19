@@ -17,7 +17,7 @@
 header{position:absolute;top:env(safe-area-inset-top,8px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;z-index:4}
 .logo{font-weight:950;letter-spacing:2px;text-shadow:0 0 12px var(--cyan)}.logo small{display:block;font-size:9px;color:var(--cyan);letter-spacing:3px}
 .stat{background:#061522c9;border:1px solid #53edff77;border-radius:30px;padding:8px 12px;font-size:12px}
-#reticle{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:70px;height:70px;z-index:3;filter:drop-shadow(0 0 7px var(--cyan));pointer-events:none}
+#reticle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:70px;height:70px;z-index:3;filter:drop-shadow(0 0 7px var(--cyan));pointer-events:none}
 #reticle:before,#reticle:after{content:"";position:absolute;background:var(--cyan)}#reticle:before{width:2px;height:70px;left:34px}#reticle:after{height:2px;width:70px;top:34px}
 #reticle i{position:absolute;width:13px;height:13px;border:2px solid var(--lime)}#reticle i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}#reticle i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}#reticle i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}#reticle i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
 #hud{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:4;background:#061522c9;border:1px solid #53edff55;border-radius:30px;padding:7px 12px;font-size:10px;white-space:nowrap}
@@ -25,6 +25,10 @@ header{position:absolute;top:env(safe-area-inset-top,8px);left:12px;right:12px;d
 #tip{font-size:10px;line-height:1.4;max-width:58%;padding:9px 11px;border-radius:12px;background:#061522d9;border:1px solid #53edff55}
 #fire{width:82px;height:82px;border-radius:50%;border:2px solid #ff8b9d;background:radial-gradient(circle at 35% 30%,#ff9aa9,#d21d48 65%,#6d0924);color:white;font-weight:950;box-shadow:0 0 25px #ff315c88}
 #fire:active{transform:scale(.93)}
+#aimPanel{position:absolute;z-index:6;top:104px;left:12px;width:164px;padding:9px 10px;border:1px solid #53edff66;border-radius:12px;background:#061522d9;font-size:10px}
+#aimPanel button{width:100%;margin-top:6px;padding:7px;border:1px solid #53edff88;border-radius:8px;background:#102f40;color:#eaffff;font-weight:800;font-size:10px}
+#aimPanel input{width:100%;accent-color:#53edff;margin:5px 0}
+#aimReadout{color:#9eefff;line-height:1.45;font-variant-numeric:tabular-nums}
 #panel{position:absolute;inset:0;z-index:10;background:#020a18dd;backdrop-filter:blur(9px);display:flex;align-items:center;justify-content:center;padding:20px}
 .card{width:min(440px,100%);background:#0b2030;border:1px solid #53edff77;border-radius:20px;padding:22px;box-shadow:0 0 40px #00cce533}
 h1{font-size:24px;margin:0 0 4px;letter-spacing:1px}.kicker{font-size:10px;letter-spacing:3px;color:var(--cyan);font-weight:900}
@@ -42,6 +46,13 @@ button{font:inherit}.action{border:1px solid #53edff88;background:#102f40;color:
  <header><div class="logo">LIGHT WARS <small>AR COMBAT SIMULATOR</small></div><div class="stat">PUNTOS <b id="score">0000</b></div></header>
  <div id="hud">MODO ENTRENAMIENTO · SIMULACIÓN</div>
  <div id="reticle"><i></i><i></i><i></i><i></i></div>
+ <div id="aimPanel">
+  <div><b>CONTROL DE MIRA</b></div>
+  <label for="aimSensitivity">Sensibilidad: <b id="sensValue">2.0x</b></label>
+  <input id="aimSensitivity" type="range" min="0.5" max="4" step="0.1" value="2">
+  <div id="aimReadout">Sensor: esperando…</div>
+  <button id="recenter" type="button">RE CENTRAR MIRA</button>
+ </div>
  <div id="toast">IMPACTO CONFIRMADO +100</div>
  <div id="bottom"><div id="tip">Mueve el teléfono para apuntar. Pulsa DISPARAR para lanzar un pulso de energía.</div><button id="fire">DISPARAR</button></div>
  <div id="panel"><div class="card">
@@ -92,8 +103,11 @@ function makeTarget(x,y,z){
 }
 function resetTargets(){for(const t of targets)scene.remove(t.g);targets.length=0;[[-2,1,-3],[0,1.3,-3.5],[2,.7,-4],[-1,-.6,-3.2],[1.5,-.5,-3.8]].forEach(p=>makeTarget(...p))}
 resetTargets();
-let score=0,shooting=false,sensorOn=false,gyroX=0,gyroY=0,gyroBaseGamma=null,gyroBaseBeta=null,sensorHandler=null,flash=0,casings=[],particles=[];
+let score=0,shooting=false,sensorOn=false,gyroX=0,gyroY=0,gyroBaseGamma=null,gyroBaseBeta=null,sensorHandler=null,flash=0,casings=[],particles=[],aimSensitivity=2,lastGamma=null,lastBeta=null,lastDx=0,lastDy=0,recenterPending=false;
 const scoreEl=document.querySelector('#score'),hud=document.querySelector('#hud'),toast=document.querySelector('#toast');
+const aimReadout=document.querySelector('#aimReadout'),sensitivityInput=document.querySelector('#aimSensitivity');
+sensitivityInput.addEventListener('input',()=>{aimSensitivity=Number(sensitivityInput.value);document.querySelector('#sensValue').textContent=aimSensitivity.toFixed(1)+'x';});
+document.querySelector('#recenter').addEventListener('click',()=>{recenterPending=true;gyroX=0;gyroY=0;aimReadout.textContent='Recentrando… mueve el teléfono un instante';});
 function pop(text){toast.textContent=text;toast.classList.add('on');setTimeout(()=>toast.classList.remove('on'),650)}
 function muzzleFlash(){
  const f=new THREE.Mesh(new THREE.IcosahedronGeometry(.25,1),new THREE.MeshBasicMaterial({color:0x9effff}));
@@ -129,24 +143,28 @@ async function motion(){
  try{
   if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('Permiso denegado')}
   if(sensorHandler)window.removeEventListener('deviceorientation',sensorHandler);
-  gyroBaseGamma=null;gyroBaseBeta=null;gyroX=0;gyroY=0;sensorOn=false;
+  gyroBaseGamma=null;gyroBaseBeta=null;gyroX=0;gyroY=0;sensorOn=false;recenterPending=false;
   sensorHandler=e=>{
    if(e.gamma==null||e.beta==null)return;
-   if(gyroBaseGamma===null){gyroBaseGamma=e.gamma;gyroBaseBeta=e.beta;sensorOn=true;hud.textContent='SENSOR CALIBRADO · MUEVE EL TELÉFONO PARA APUNTAR';return}
+   lastGamma=e.gamma;lastBeta=e.beta;
+   if(gyroBaseGamma===null||recenterPending){gyroBaseGamma=e.gamma;gyroBaseBeta=e.beta;gyroX=0;gyroY=0;recenterPending=false;sensorOn=true;aimReadout.textContent='Calibrado · mueve el teléfono';return}
+   // Use angular displacement from the calibrated neutral position; sensitivity is adjustable in-game.
    const dx=e.gamma-gyroBaseGamma,dy=e.beta-gyroBaseBeta;
-   const targetX=THREE.MathUtils.clamp(dx/14,-1,1);
-   const targetY=THREE.MathUtils.clamp(dy/18,-1,1);
-   gyroX+=(targetX-gyroX)*.22;gyroY+=(targetY-gyroY)*.22;
+   lastDx=dx;lastDy=dy;
+   const targetX=THREE.MathUtils.clamp((dx/28)*aimSensitivity,-1,1);
+   const targetY=THREE.MathUtils.clamp((dy/32)*aimSensitivity,-1,1);
+   gyroX+=(targetX-gyroX)*.30;gyroY+=(targetY-gyroY)*.30;
    sensorOn=true;
+   aimReadout.textContent='γ '+e.gamma.toFixed(1)+'°  β '+e.beta.toFixed(1)+'°\\nΔX '+dx.toFixed(1)+'°  ΔY '+dy.toFixed(1)+'°';
   };
   window.addEventListener('deviceorientation',sensorHandler);
-  hud.textContent='SENSOR ACTIVO · MANTÉN EL TELÉFONO EN TU POSICIÓN DE JUEGO';
+  hud.textContent='SENSOR ACTIVO · AJUSTA LA SENSIBILIDAD';
  }catch(e){alert('No se pudo activar el sensor: '+e.message)}
 }
 document.querySelector('#sensor').onclick=motion;
 function animate(){
  requestAnimationFrame(animate);const t=performance.now()*.001;
- if(sensorOn){camera.rotation.y=-gyroX*1.25;camera.rotation.x=-gyroY*.95;}
+ if(sensorOn){camera.rotation.y=-gyroX*1.35;camera.rotation.x=-gyroY*1.15;}
  gun.rotation.y=-.12+gyroX*.42;gun.rotation.x=-.12+gyroY*.3;
  targets.forEach(o=>{if(o.alive){o.g.rotation.z=t*.7+o.phase;o.core.rotation.y=t*1.2;o.g.position.y+=Math.sin(t*1.7+o.phase)*.0009;}});
  casings=casings.filter(c=>{c.life-=.016;c.mesh.position.add(c.vel);c.vel.y-=.009;c.mesh.rotation.x+=c.spin;c.mesh.rotation.z+=c.spin;if(c.life<=0){scene.remove(c.mesh);return false}return true});
