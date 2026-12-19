@@ -79,9 +79,10 @@ const cyanMat=new THREE.MeshStandardMaterial({color:0x29dff5,metalness:.72,rough
 const darkMat=new THREE.MeshStandardMaterial({color:0x172b3d,metalness:.8,roughness:.32});
 const gripMat=new THREE.MeshStandardMaterial({color:0x090f19,metalness:.25,roughness:.8});
 const glowMat=new THREE.MeshBasicMaterial({color:0x59efff});
-const gun=new THREE.Group();scene.add(gun);gun.position.set(1.45,-1.25,1.1);gun.rotation.set(-.12,-.12,-.04);
-// Detailed fictional sci-fi energy blaster: layered geometry, bevelled shell and luminous parts.
-const gunModel=new THREE.Group();gun.add(gunModel);
+const gun=new THREE.Group();camera.add(gun);gun.position.set(.42,-.78,-2.25);gun.rotation.set(-.10,-.08,-.10);gun.scale.setScalar(.88);
+// The weapon is camera-mounted like a true first-person shooter, not a side-view world object.
+// Its barrel is yawed into the scene while retaining a visible portion of the side armour.
+const gunModel=new THREE.Group();gun.add(gunModel);gunModel.rotation.y=1.12;
 const gunBody=new THREE.MeshStandardMaterial({color:0x172b3d,metalness:.82,roughness:.27});
 const gunEdge=new THREE.MeshStandardMaterial({color:0x426176,metalness:.9,roughness:.22});
 const gunBlack=new THREE.MeshStandardMaterial({color:0x080f19,metalness:.48,roughness:.48});
@@ -225,10 +226,11 @@ document.querySelector('#sensor').onclick=motion;
 function animate(){
  requestAnimationFrame(animate);const t=performance.now()*.001;
  if(sensorOn){camera.rotation.y=-gyroX*1.75;camera.rotation.x=-gyroY*1.55;}
- gun.rotation.y=-.12+gyroX*.58+Math.sin(t*1.35)*.012;gun.rotation.x=-.12+gyroY*.46+Math.sin(t*1.8)*.009;gun.rotation.z=-.04+Math.sin(t*1.6)*.012;
+ gun.rotation.y=-.08+Math.sin(t*1.15)*.012;gun.rotation.x=-.10+Math.sin(t*1.65)*.014;gun.rotation.z=-.10+Math.sin(t*1.4)*.018;
  const moveX=sensorOn?gyroX:0,moveY=sensorOn?gyroY:0;
- gun.position.y=-1.25+Math.sin(t*1.75)*.035-moveY*.075;gun.position.x=1.45+Math.sin(t*1.15)*.028+moveX*.085;
- gun.position.z=1.1+Math.sin(t*1.75+.7)*.018;
+ // Subtle camera-relative sway: the weapon stays anchored in the player's hands.
+ gun.position.y=-.78+Math.sin(t*1.75)*.025-moveY*.035;gun.position.x=.42+Math.sin(t*1.15)*.018+moveX*.045;
+ gun.position.z=-2.25+Math.sin(t*1.75+.7)*.012;
  gunKick*=.86;gunModel.position.x=-gunKick;gunModel.position.y=gunKick*.22;gunModel.rotation.z=gunKick*.22;gunModel.rotation.x=-gunKick*.12;
  const glowPulse=1.45+Math.sin(t*3.6)*.65;gunGlow.emissiveIntensity=glowPulse;powerCore.scale.setScalar(1+Math.sin(t*3.6)*.11);powerCoreBack.scale.copy(powerCore.scale);ventBars.forEach((v,i)=>v.material=gunGlow);barrelRings.forEach((r,i)=>{r.rotation.x=Math.sin(t*2+i)*.035;r.material.emissiveIntensity=1.1+Math.sin(t*5+i)*.5;});
  targets.forEach(o=>{if(o.alive){o.g.rotation.z=t*.7+o.phase;o.core.rotation.y=t*1.2;o.g.position.y+=Math.sin(t*1.7+o.phase)*.0009;}});
