@@ -92,7 +92,7 @@ function makeTarget(x,y,z){
 }
 function resetTargets(){for(const t of targets)scene.remove(t.g);targets.length=0;[[-2,1,-3],[0,1.3,-3.5],[2,.7,-4],[-1,-.6,-3.2],[1.5,-.5,-3.8]].forEach(p=>makeTarget(...p))}
 resetTargets();
-let score=0,shooting=false,sensorOn=false,gyroX=0,gyroY=0,flash=0,casings=[],particles=[];
+let score=0,shooting=false,sensorOn=false,gyroX=0,gyroY=0,gyroBaseGamma=null,gyroBaseBeta=null,sensorHandler=null,flash=0,casings=[],particles=[];
 const scoreEl=document.querySelector('#score'),hud=document.querySelector('#hud'),toast=document.querySelector('#toast');
 function pop(text){toast.textContent=text;toast.classList.add('on');setTimeout(()=>toast.classList.remove('on'),650)}
 function muzzleFlash(){
@@ -126,15 +126,28 @@ async function cameraStart(){
 document.querySelector('#playCam').onclick=cameraStart;
 document.querySelector('#playSim').onclick=()=>{panel.style.display='none';hud.textContent='SIMULACIÓN 3D ACTIVA';};
 async function motion(){
- try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('Permiso denegado')}
- window.addEventListener('deviceorientation',e=>{if(e.gamma!=null){gyroX=THREE.MathUtils.clamp(e.gamma/35,-.45,.45);gyroY=THREE.MathUtils.clamp((e.beta-45)/50,-.35,.35);sensorOn=true;}});hud.textContent='SENSOR ACTIVO · APUNTA MOVIENDO EL TELÉFONO';
+ try{
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('Permiso denegado')}
+  if(sensorHandler)window.removeEventListener('deviceorientation',sensorHandler);
+  gyroBaseGamma=null;gyroBaseBeta=null;gyroX=0;gyroY=0;sensorOn=false;
+  sensorHandler=e=>{
+   if(e.gamma==null||e.beta==null)return;
+   if(gyroBaseGamma===null){gyroBaseGamma=e.gamma;gyroBaseBeta=e.beta;sensorOn=true;hud.textContent='SENSOR CALIBRADO · MUEVE EL TELÉFONO PARA APUNTAR';return}
+   const dx=e.gamma-gyroBaseGamma,dy=e.beta-gyroBaseBeta;
+   const targetX=THREE.MathUtils.clamp(dx/30,-1,1);
+   const targetY=THREE.MathUtils.clamp(dy/35,-1,1);
+   gyroX+=(targetX-gyroX)*.22;gyroY+=(targetY-gyroY)*.22;
+   sensorOn=true;
+  };
+  window.addEventListener('deviceorientation',sensorHandler);
+  hud.textContent='SENSOR ACTIVO · MANTÉN EL TELÉFONO EN TU POSICIÓN DE JUEGO';
  }catch(e){alert('No se pudo activar el sensor: '+e.message)}
 }
 document.querySelector('#sensor').onclick=motion;
 function animate(){
  requestAnimationFrame(animate);const t=performance.now()*.001;
- if(sensorOn){camera.rotation.y=gyroX*.28;camera.rotation.x=gyroY*.2;}
- gun.rotation.y=-.12+gyroX*.12;gun.rotation.x=-.12+gyroY*.08;
+ if(sensorOn){camera.rotation.y=-gyroX*.75;camera.rotation.x=-gyroY*.55;}
+ gun.rotation.y=-.12+gyroX*.3;gun.rotation.x=-.12+gyroY*.2;
  targets.forEach(o=>{if(o.alive){o.g.rotation.z=t*.7+o.phase;o.core.rotation.y=t*1.2;o.g.position.y+=Math.sin(t*1.7+o.phase)*.0009;}});
  casings=casings.filter(c=>{c.life-=.016;c.mesh.position.add(c.vel);c.vel.y-=.009;c.mesh.rotation.x+=c.spin;c.mesh.rotation.z+=c.spin;if(c.life<=0){scene.remove(c.mesh);return false}return true});
  particles=particles.filter(p=>{p.life-=.016;if(p.kind==='spark'){p.mesh.position.add(p.vel);p.mesh.scale.multiplyScalar(.96)}if(p.life<=0){scene.remove(p.mesh);return false}return true});
